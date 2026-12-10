@@ -3,6 +3,7 @@ package com.x8bit.bitwarden.data.autofill.util
 import android.app.assist.AssistStructure
 import android.view.View
 import android.view.autofill.AutofillId
+import android.view.autofill.AutofillValue
 import android.widget.EditText
 import androidx.annotation.VisibleForTesting
 import androidx.autofill.HintConstants
@@ -105,6 +106,10 @@ fun AssistStructure.ViewNode.toAutofillView(
         }
     val effectiveAutofillId = autofillableChild?.autofillId ?: nonNullAutofillId
     val effectiveAutofillType = autofillableChild?.autofillType ?: autofillType
+    // Focus and the current value live on the inner field the fill is redirected to.
+    val effectiveIsFocused = autofillableChild?.isFocused ?: this.isFocused
+    val effectiveAutofillValue =
+        if (autofillableChild != null) autofillableChild.autofillValue else this.autofillValue
 
     val autofillOptions = this
         .autofillOptions
@@ -114,8 +119,8 @@ fun AssistStructure.ViewNode.toAutofillView(
         autofillId = effectiveAutofillId,
         autofillOptions = autofillOptions,
         autofillType = effectiveAutofillType,
-        isFocused = this.isFocused,
-        textValue = this.autofillValue?.extractTextValue(),
+        isFocused = effectiveIsFocused,
+        textValue = effectiveAutofillValue?.extractTextValue(),
         hasPasswordTerms = this.hasPasswordTerms(),
         website = this.website ?: parentWebsite,
     )
@@ -126,14 +131,24 @@ fun AssistStructure.ViewNode.toAutofillView(
     )
 }
 
-private data class AutofillableChild(val autofillId: AutofillId, val autofillType: Int)
+private data class AutofillableChild(
+    val autofillId: AutofillId,
+    val autofillType: Int,
+    val isFocused: Boolean,
+    val autofillValue: AutofillValue?,
+)
 
 private fun AssistStructure.ViewNode.findFirstAutofillableChild(): AutofillableChild? {
     for (i in 0 until childCount) {
         val child = getChildAt(i)
         if (child.autofillType == View.AUTOFILL_TYPE_TEXT) {
             val id = child.autofillId ?: continue
-            return AutofillableChild(autofillId = id, autofillType = child.autofillType)
+            return AutofillableChild(
+                autofillId = id,
+                autofillType = child.autofillType,
+                isFocused = child.isFocused,
+                autofillValue = child.autofillValue,
+            )
         }
         child.findFirstAutofillableChild()?.let { return it }
     }

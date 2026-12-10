@@ -1337,13 +1337,18 @@ class ViewNodeExtensionsTest {
         // Setup
         val childAutofillId: AutofillId = mockk()
         val childAutofillType = View.AUTOFILL_TYPE_TEXT
+        val childAutofillValue: AutofillValue = mockk()
+        every { childAutofillValue.extractTextValue() } returns CHILD_TEXT_VALUE
         val childNode: AssistStructure.ViewNode = mockk {
             every { autofillId } returns childAutofillId
             every { autofillType } returns childAutofillType
+            every { isFocused } returns false
+            every { autofillValue } returns childAutofillValue
             every { childCount } returns 0
             every { className } returns null
             every { htmlInfo } returns mockHtmlInfo
         }
+        // The container is focused with its own value; the redirected child's state must win.
         every { viewNode.autofillHints } returns arrayOf(View.AUTOFILL_HINT_PASSWORD)
         every { viewNode.autofillType } returns View.AUTOFILL_TYPE_NONE
         every { viewNode.childCount } returns 1
@@ -1352,6 +1357,47 @@ class ViewNodeExtensionsTest {
             data = autofillViewData.copy(
                 autofillId = childAutofillId,
                 autofillType = childAutofillType,
+                isFocused = false,
+                textValue = CHILD_TEXT_VALUE,
+            ),
+        )
+
+        // Test
+        val actual = viewNode.toAutofillView(
+            parentWebsite = null,
+            isIdentityAutofillEnabled = true,
+        )
+
+        // Verify
+        assertEquals(expected, actual)
+    }
+
+    @Suppress("MaxLineLength")
+    @Test
+    fun `toAutofillView should use child focus and null value when redirected child is focused and empty but container is not`() {
+        // Setup
+        val childAutofillId: AutofillId = mockk()
+        val childNode: AssistStructure.ViewNode = mockk {
+            every { autofillId } returns childAutofillId
+            every { autofillType } returns View.AUTOFILL_TYPE_TEXT
+            every { isFocused } returns true
+            every { autofillValue } returns null
+            every { childCount } returns 0
+            every { className } returns null
+            every { htmlInfo } returns mockHtmlInfo
+        }
+        every { viewNode.autofillHints } returns arrayOf(View.AUTOFILL_HINT_PASSWORD)
+        every { viewNode.autofillType } returns View.AUTOFILL_TYPE_NONE
+        every { viewNode.isFocused } returns false
+        every { viewNode.autofillValue } returns testAutofillValue
+        every { viewNode.childCount } returns 1
+        every { viewNode.getChildAt(0) } returns childNode
+        val expected = AutofillView.Login.Password(
+            data = autofillViewData.copy(
+                autofillId = childAutofillId,
+                autofillType = View.AUTOFILL_TYPE_TEXT,
+                isFocused = true,
+                textValue = null,
             ),
         )
 
@@ -1374,6 +1420,8 @@ class ViewNodeExtensionsTest {
         val grandchildNode: AssistStructure.ViewNode = mockk {
             every { autofillId } returns grandchildAutofillId
             every { autofillType } returns grandchildAutofillType
+            every { isFocused } returns expectedIsFocused
+            every { autofillValue } returns testAutofillValue
             every { childCount } returns 0
             every { className } returns null
             every { htmlInfo } returns mockHtmlInfo
@@ -2257,3 +2305,4 @@ private val SUPPORTED_RAW_CARDHOLDER_NAME_HINTS: List<String> = listOf(
 private const val MONTH_VALUE: String = "MONTH_VALUE"
 private const val YEAR_VALUE: String = "YEAR_VALUE"
 private const val TEXT_VALUE: String = "TEXT_VALUE"
+private const val CHILD_TEXT_VALUE: String = "CHILD_TEXT_VALUE"
